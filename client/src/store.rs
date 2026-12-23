@@ -116,7 +116,7 @@ impl Store {
             "grabKeys": self.grab_keys,
             "swapCommand": self.swap_cmd,
             "recent": self.recent.iter().map(|r| json!({
-                "url": r.device.ep.origin(),
+                "url": r.device.ep.url(),
                 "token": r.device.ep.token,
                 "name": r.device.name,
                 "os": r.device.os,

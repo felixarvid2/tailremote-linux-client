@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TailRemote Viewer
+Comment=View and control your other computers
+Comment[sv]=Se och styr dina andra datorer
+Exec=tailremote-viewer
+Icon=tailremote-viewer
+StartupWMClass=tailremote-viewer
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=remote;desktop;vnc;rdp;fjärrskrivbord;

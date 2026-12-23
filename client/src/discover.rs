@@ -79,7 +79,9 @@ pub fn scan(known: Vec<Device>) -> Scan {
 /// recent and announced ones stay in the list as offline.
 fn probe(d: &mut Device) -> bool {
     let is_peer = d.online && d.route != Route::Lan;
-    match api(&d.ep, "GET", "/api/device", None, Duration::from_millis(2500)) {
+    // Without the token: if it is outdated, trying it again and again would lock this computer out.
+    let ep = Endpoint { token: String::new(), ..d.ep.clone() };
+    match api(&ep, "GET", "/api/device", None, Duration::from_millis(2500)) {
         Ok(r) => {
             let ours = r.body["service"].as_str() == Some("tailremote");
             d.online = ours;
@@ -92,6 +94,7 @@ fn probe(d: &mut Device) -> bool {
         // Direct mode hides everything behind the token, but it does answer.
         Err(e) if e.auth => {
             d.online = true;
+            d.latency_ms = Some(e.connect_time.as_millis() as u32);
             true
         }
         Err(_) => {

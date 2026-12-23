@@ -38,13 +38,14 @@ impl Endpoint {
             None if port == Some(HTTPS_PORT) => true,
             None => port.is_none() && host.parse::<IpAddr>().is_err() && !host.ends_with(".local"),
         };
-        let port = port.unwrap_or(match (&scheme, https) {
-            (Some(_), true) => 443,
-            (Some(_), false) => 80,
-            (None, true) => HTTPS_PORT,
-            (None, false) => DIRECT_PORT,
-        });
+        let port = port.unwrap_or(if https { HTTPS_PORT } else { DIRECT_PORT });
         Some(Endpoint { https, host, port, token: find_token(tail) })
+    }
+
+    /// Always names the port, so that `parse` gives the same endpoint back.
+    pub fn url(&self) -> String {
+        let host = if self.host.contains(':') { format!("[{}]", self.host) } else { self.host.clone() };
+        format!("{}://{host}:{}", if self.https { "https" } else { "http" }, self.port)
     }
 
     pub fn authority(&self) -> String {
@@ -100,11 +101,29 @@ pub struct ApiError {
     pub code: String,
     pub message: String,
     pub auth: bool,
+    /// Set when the host answered.
+    pub connect_time: Duration,
 }
 
 impl ApiError {
-    fn io(e: impl std::fmt::Display) -> Self {
+    fn new(e: impl std::fmt::Display) -> Self {
         ApiError { message: e.to_string(), ..Default::default() }
+    }
+
+    fn io(e: std::io::Error) -> Self {
+        use std::io::ErrorKind::*;
+        ApiError::new(match e.kind() {
+            ConnectionRefused => t!(
+                "TailRemote does not seem to be running on that computer.",
+                "TailRemote verkar inte vara igång på den datorn."
+            ),
+            TimedOut | WouldBlock | HostUnreachable => t!(
+                "The computer did not answer. It may be off, asleep or not on your network.",
+                "Datorn svarade inte. Den kan vara avstängd, i viloläge eller inte på ditt nätverk."
+            ),
+            NetworkUnreachable => t!("This computer has no network connection.", "Den här datorn saknar nätverk."),
+            _ => return ApiError::new(e),
+        })
     }
 }
 
@@ -130,9 +149,9 @@ pub fn api(
     let deadline = Instant::now() + timeout;
     let addrs: Vec<_> = (ep.host.as_str(), ep.port)
         .to_socket_addrs()
-        .map_err(|_| ApiError::io(t!("The computer's name could not be found.", "Datorns namn hittades inte.")))?
+        .map_err(|_| ApiError::new(t!("The computer's name could not be found.", "Datorns namn hittades inte.")))?
         .collect();
-    let mut last = ApiError::io(t!("No address found.", "Ingen adress hittades."));
+    let mut last = ApiError::new(t!("No address found.", "Ingen adress hittades."));
     let mut tcp = None;
     let started = Instant::now();
     for a in &addrs {
@@ -158,9 +177,9 @@ pub fn api(
 
     let mut stream: Box<dyn Stream> = if ep.https {
         use openssl::ssl::{SslConnector, SslMethod};
-        let c = SslConnector::builder(SslMethod::tls_client()).map_err(ApiError::io)?.build();
+        let c = SslConnector::builder(SslMethod::tls_client()).map_err(ApiError::new)?.build();
         Box::new(c.connect(&ep.host, tcp).map_err(|e| {
-            ApiError::io(format!("{}: {e}", t!("Secure connection failed", "Säker anslutning misslyckades")))
+            ApiError::new(format!("{}: {e}", t!("Secure connection failed", "Säker anslutning misslyckades")))
         })?)
     } else {
         Box::new(tcp)
@@ -192,7 +211,7 @@ pub fn api(
         None => {
             return Err(match read {
                 Err(e) => ApiError::io(e),
-                Ok(_) => ApiError::io(t!("Incomplete reply from the host.", "Ofullständigt svar från datorn.")),
+                Ok(_) => ApiError::new(t!("Incomplete reply from the host.", "Ofullständigt svar från datorn.")),
             });
         }
     };
@@ -208,6 +227,7 @@ pub fn api(
             code: j["code"].as_str().unwrap_or("").into(),
             message,
             auth: status == 401 || j["authRequired"].as_bool() == Some(true),
+            connect_time,
         });
     }
     match json {
@@ -325,7 +345,7 @@ mod tests {
     fn parses_addresses() {
         assert_eq!(ep("https://mac.tail1.ts.net:7443"), (true, "mac.tail1.ts.net".into(), 7443, "".into()));
         assert_eq!(ep("mac.tail1.ts.net"), (true, "mac.tail1.ts.net".into(), 7443, "".into()));
-        assert_eq!(ep("https://mac.tail1.ts.net/display/1").2, 443);
+        assert_eq!(ep("https://mac.tail1.ts.net/display/1").2, 7443);
         assert_eq!(ep(" 10.0.0.5 "), (false, "10.0.0.5".into(), 7442, "".into()));
         assert_eq!(ep("10.0.0.5:9000").2, 9000);
         assert_eq!(ep("http://10.0.0.5:7442/?token=AB12"), (false, "10.0.0.5".into(), 7442, "AB12".into()));
@@ -340,8 +360,17 @@ mod tests {
 
     #[test]
     fn origin_matches_host_header() {
-        assert_eq!(Endpoint::parse("https://a.ts.net").unwrap().origin(), "https://a.ts.net");
+        assert_eq!(Endpoint::parse("https://a.ts.net:443").unwrap().origin(), "https://a.ts.net");
         assert_eq!(Endpoint::parse("[fd00::1]:7442").unwrap().origin(), "http://[fd00::1]:7442");
+    }
+
+    #[test]
+    fn urls_parse_back() {
+        for s in ["https://a.ts.net:443", "http://a.local:80", "http://[fd00::1]:7442", "https://a.ts.net:7443"] {
+            assert_eq!(Endpoint::parse(s).unwrap().url(), s);
+        }
+        assert_eq!(Endpoint::parse("https://a.ts.net").unwrap().port, HTTPS_PORT);
+        assert_eq!(Endpoint::parse("http://10.0.0.5").unwrap().port, DIRECT_PORT);
     }
 
     #[test]

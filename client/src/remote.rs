@@ -334,7 +334,7 @@ impl Remote {
             (t!("Picture", "Bild"), format!("{pw} × {ph}")),
             (t!("Frame rate", "Bildfrekvens"), format!("{:.0} fps", s.fps)),
             (t!("Data", "Data"), format!("{:.1} Mbit/s", s.mbps)),
-            (t!("Round trip", "Svarstid"), s.rtt_ms.map_or("–".into(), |r| format!("{r:.0} ms"))),
+            (t!("Round trip", "Svarstid"), s.rtt_ms.map_or("–".into(), |r| format!("{:.0} ms", r.max(1.0)))),
             (t!("Loss", "Förlust"), format!("{:.1} %", s.loss * 100.0)),
             (t!("Decoding", "Avkodning"), format!("{:.1} ms", s.decode_ms)),
             (t!("Codec", "Format"), format!("{}, {how}", s.codec)),
