@@ -14,10 +14,13 @@ install:
 	install -Dm644 ../web/icon.svg $(share)/icons/hicolor/scalable/apps/tailremote-viewer.svg
 	install -Dm644 assets/OFL.txt $(share)/licenses/tailremote-viewer/Inter-OFL.txt
 
+deb: build
+	packaging/build-deb.sh
+
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/tailremote-viewer
 	rm -f $(share)/applications/tailremote-viewer.desktop
 	rm -f $(share)/icons/hicolor/scalable/apps/tailremote-viewer.svg
 	rm -rf $(share)/licenses/tailremote-viewer
 
-.PHONY: build install uninstall
+.PHONY: build install deb uninstall

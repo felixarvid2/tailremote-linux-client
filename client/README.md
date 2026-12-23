@@ -21,6 +21,17 @@ File transfer, HDR, touch gestures and adding virtual displays are not supported
 
 ## Install
 
+### Ubuntu 24.04, Debian 13 and later
+
+```sh
+make deb                 # Needs the packages listed below
+sudo apt install ./target/deb/tailremote-viewer_*.deb
+```
+
+`apt` brings in everything the viewer needs, and `sudo apt remove tailremote-viewer` removes it. The [Build Linux Viewer](../../../actions/workflows/build-client.yml) workflow also builds the package.
+
+### From source
+
 Building takes Rust 1.89 or later and OpenSSL's development files:
 
 ```sh
