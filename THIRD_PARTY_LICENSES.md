@@ -8,6 +8,11 @@ TailRemote links against the following third-party open-source library:
 |---|---|---|---|
 | **Mbed TLS** | macOS, Windows | Apache-2.0 OR GPL-2.0-or-later | https://github.com/Mbed-TLS/mbedtls |
 
+### Linux Viewer (`client/`)
+
+- **Inter** (SIL Open Font License 1.1, https://github.com/rsms/inter): a subset is built into the viewer (see [client/assets/OFL.txt](client/assets/OFL.txt)).
+- **Rust crates**: listed with exact versions in [client/Cargo.lock](client/Cargo.lock).
+
 ### Optional Runtime Downloads (Not Bundled)
 
 - **Virtual Display Driver** (Windows, MIT, https://github.com/VirtualDrivers/Virtual-Display-Driver): optionally downloaded and installed on demand when the user enables virtual displays.
